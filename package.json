@@ -1,0 +1,7 @@
+{
+  "name": "radsnap-gallery",
+  "private": true,
+  "scripts": {
+    "test:js": "node test_script.js"
+  }
+}

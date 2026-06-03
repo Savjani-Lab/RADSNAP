@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-SNAP: Radiation Spatial Navigation and Analysis of Plans</title>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --text-color: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-color: #38bdf8;
+            --border-radius: 16px;
+        }
+
+        body {
+            margin: 0;
+            padding: 2rem;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        h1 {
+            color: #ffffff;
+            margin: 0 0 0.5rem 0;
+            font-weight: 700;
+            font-size: 2.5rem;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        p.subtitle {
+            color: var(--text-secondary);
+            margin: 0;
+            font-size: 1.1rem;
+        }
+
+        .gallery-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        .image-card {
+            background-color: var(--surface-color);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .image-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+
+        .image-wrapper {
+            position: relative;
+            width: 100%;
+            padding-top: 100%; /* 1:1 Aspect Ratio */
+            background-color: #000;
+            overflow: hidden;
+        }
+
+        .image-wrapper img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: transform 0.3s ease;
+        }
+
+        .image-card:hover .image-wrapper img {
+            transform: scale(1.05);
+        }
+
+        .metadata {
+            padding: 1.25rem;
+            background: linear-gradient(to bottom, rgba(30, 41, 59, 0.8), rgba(30, 41, 59, 1));
+            backdrop-filter: blur(10px);
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .metadata-item {
+            margin-bottom: 0.75rem;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+
+        .metadata-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .label {
+            color: var(--text-secondary);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.25rem;
+            display: block;
+            font-weight: 600;
+        }
+
+        .value {
+            font-family: 'SF Mono', 'Roboto Mono', Menlo, monospace;
+            color: var(--text-color);
+            font-weight: 500;
+            font-size: 0.85rem;
+        }
+
+        .loading {
+            text-align: center;
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            grid-column: 1 / -1;
+            padding: 5rem 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--accent-color);
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .refresh-button {
+            margin-top: 1.5rem;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .refresh-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.4);
+        }
+
+        .refresh-button svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .refresh-button.spinning svg {
+            animation: spin 1s linear infinite;
+        }
+
+        #fullscreen-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        #fullscreen-overlay.active {
+            display: flex;
+        }
+
+        #fullscreen-image {
+            max-width: 95vw;
+            max-height: 85vh;
+            object-fit: contain;
+            user-select: none;
+        }
+
+        .fullscreen-controls {
+            color: var(--text-secondary);
+            margin-top: 1rem;
+            font-size: 0.95rem;
+            text-align: center;
+        }
+        
+        .close-btn {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            font-size: 2rem;
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+        .close-btn:hover { background: rgba(255,255,255,0.2); }
+
+        .flag-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background: rgba(100, 100, 100, 0.5);
+            backdrop-filter: blur(4px);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 6px;
+            padding: 0.4rem 0.6rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            z-index: 10;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .flag-btn:hover {
+            background: rgba(100, 100, 100, 0.8);
+        }
+        .flag-btn.flagged {
+            background: rgba(239, 68, 68, 0.9);
+            color: white;
+            border-color: rgba(239, 68, 68, 0.2);
+        }
+        .flag-btn.flagged:hover {
+            background: rgba(220, 38, 38, 1);
+        }
+        .flag-btn svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* Responsive Grid Adjustments */
+        @media (max-width: 1600px) {
+            .gallery-container { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 1200px) {
+            .gallery-container { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 800px) {
+            .gallery-container { grid-template-columns: 1fr; }
+        }
+
+        .filter-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .filter-label {
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 0.25rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Custom UI Dropdown Styles */
+        .custom-select-container {
+            position: relative;
+            min-width: 170px;
+        }
+        .custom-select-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 0.6rem 1rem;
+            color: var(--text-color);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+        .custom-select-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .custom-select-list {
+            position: absolute;
+            top: calc(100% + 5px);
+            left: 0;
+            right: 0;
+            background: #1e1e24;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            display: none;
+            flex-direction: column;
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 100;
+        }
+        .custom-select-list.show {
+            display: flex;
+        }
+        .custom-option {
+            padding: 0.5rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 0.85rem;
+            margin: 0;
+        }
+        .custom-option:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .custom-option input[type="checkbox"] {
+            cursor: pointer;
+            width: 14px;
+            height: 14px;
+        }
+        #search-input::placeholder {
+            color: rgba(255, 255, 255, 0.3);
+        }
+        #search-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+        }
+
+        /* Tabs and Plots CSS */
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0px;
+        }
+        .tab-btn {
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover {
+            color: var(--text-color);
+        }
+        .tab-btn.active {
+            color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+        }
+        
+        #plots-container {
+            display: none;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        
+        .plot-controls {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .plot-card {
+            background-color: var(--surface-color);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Rad-SNAP: Radiation Spatial Navigation and Analysis of Plans</h1>
+        <p id="image-count" class="subtitle" style="margin-top: 0.5rem; font-weight: 600; color: var(--accent-color);"></p>
+        <div style="margin-top: 1.5rem; display: flex; justify-content: center; gap: 1rem; align-items: flex-start; flex-wrap: wrap;">
+            <div class="filter-container">
+                <span class="filter-label">W/L Site</span>
+                <div class="custom-select-container">
+                    <div class="custom-select-btn" onclick="toggleDropdown('wl-dropdown')">
+                        <span class="btn-text" id="wl-btn-text">All</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </div>
+                    <div class="custom-select-list" id="wl-dropdown"></div>
+                </div>
+            </div>
+            <div class="filter-container">
+                <span class="filter-label">Disease Site</span>
+                <div class="custom-select-container">
+                    <div class="custom-select-btn" onclick="toggleDropdown('disease-dropdown')">
+                        <span class="btn-text" id="disease-btn-text">All</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </div>
+                    <div class="custom-select-list" id="disease-dropdown"></div>
+                </div>
+            </div>
+            <div class="filter-container">
+                <span class="filter-label">Prescription Dose</span>
+                <div class="custom-select-container">
+                    <div class="custom-select-btn" onclick="toggleDropdown('dose-dropdown')">
+                        <span class="btn-text" id="dose-btn-text">All</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </div>
+                    <div class="custom-select-list" id="dose-dropdown"></div>
+                </div>
+            </div>
+            <div class="filter-container">
+                <span class="filter-label">Prescription Fx</span>
+                <div class="custom-select-container">
+                    <div class="custom-select-btn" onclick="toggleDropdown('fx-dropdown')">
+                        <span class="btn-text" id="fx-btn-text">All</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </div>
+                    <div class="custom-select-list" id="fx-dropdown"></div>
+                </div>
+            </div>
+            <div class="filter-container">
+                <span class="filter-label">Flag Status</span>
+                <div class="custom-select-container">
+                    <div class="custom-select-btn" onclick="toggleDropdown('flag-dropdown')">
+                        <span class="btn-text" id="flag-btn-text">All</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </div>
+                    <div class="custom-select-list" id="flag-dropdown"></div>
+                </div>
+            </div>
+            <div class="filter-container">
+                <span class="filter-label">Search</span>
+                <input type="text" id="search-input" placeholder="Case or site..." style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 0.6rem 1rem; color: var(--text-color); font-size: 0.9rem; min-width: 200px; transition: all 0.2s;" oninput="window.applyFilters()">
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin-top: 1.25rem;">
+                <button id="refresh-btn" class="refresh-button" style="margin-top: 0;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3"/></svg>
+                    Refresh
+                </button>
+                <button id="clear-filters-btn" class="refresh-button" style="margin-top: 0; background: rgba(255,255,255,0.1); color: var(--text-color);" onclick="window.clearAllFilters()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    Clear Filters
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('gallery')">Gallery</button>
+        <button class="tab-btn" onclick="switchTab('plots')">Plots</button>
+    </div>
+
+    <div id="gallery" class="gallery-container">
+        <div class="loading">
+            <div class="spinner"></div>
+            Loading images from server...
+        </div>
+    </div>
+
+    <div id="plots-container">
+        <div class="plot-controls">
+            <div class="custom-select-container">
+                <select id="plot-type-selector" onchange="window.renderActivePlot()" style="background: var(--surface-color); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 0.6rem 1rem; color: var(--text-color); font-size: 1rem; outline: none; cursor: pointer; min-width: 350px;">
+                    <option value="line_time">Line Graphs: Fx over Time by Disease</option>
+                    <option value="bar_time">Stacked Bars: Fx over Time by Disease</option>
+                    <option value="pie_disease">Pie Chart: Disease Sites</option>
+                    <option value="pie_wl">Pie Chart: W/L Sites</option>
+                    <option value="bar_disease_time">Stacked Bars: Disease Sites by Year</option>
+                </select>
+            </div>
+            <div class="custom-select-container" id="plot-disease-filter-container">
+                <select id="plot-disease-selector" onchange="window.renderActivePlot()" style="background: var(--surface-color); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 0.6rem 1rem; color: var(--text-color); font-size: 1rem; outline: none; cursor: pointer; min-width: 250px;">
+                    <!-- Populated dynamically -->
+                </select>
+            </div>
+        </div>
+
+        <div class="plot-card" id="main-plot-card">
+            <div id="main-plot" style="width: 100%; height: 75vh;"></div>
+        </div>
+    </div>
+
+    <div id="fullscreen-overlay">
+        <button class="close-btn" id="close-overlay">&times;</button>
+        <img id="fullscreen-image" src="" alt="Fullscreen DICOM Frame">
+        <div class="fullscreen-controls">
+            Scroll mouse wheel to traverse all frames<br>
+            <span id="frame-counter"></span>
+        </div>
+    </div>
+
+    <script>
+        // Custom UI Scripting Functions
+        window.clearAllFilters = function() {
+            const dropdowns = ['wl-dropdown', 'disease-dropdown', 'dose-dropdown', 'fx-dropdown', 'flag-dropdown'];
+            dropdowns.forEach(id => {
+                const container = document.getElementById(id);
+                if (!container) return;
+                const allCb = container.querySelector('input[value="All"]');
+                if (allCb) allCb.checked = true;
+                container.querySelectorAll('input:not([value="All"])').forEach(cb => cb.checked = false);
+                window.updateBtnTextGlobal(id);
+            });
+            const searchInput = document.getElementById('search-input');
+            if (searchInput) searchInput.value = '';
+            
+            if (window.applyFilters) window.applyFilters();
+        };
+
+        window.toggleDropdown = function(id) {
+            const el = document.getElementById(id);
+            const isShowing = el.classList.contains('show');
+            document.querySelectorAll('.custom-select-list').forEach(list => list.classList.remove('show'));
+            if (!isShowing) el.classList.add('show');
+        };
+
+        window.handleAllSwitch = function(dropdownId) {
+            const container = document.getElementById(dropdownId);
+            const allCb = container.querySelector('input[value="All"]');
+            if (allCb.checked) {
+                container.querySelectorAll('input:not([value="All"])').forEach(cb => cb.checked = false);
+            } else {
+                allCb.checked = true;
+            }
+            window.updateBtnTextGlobal(dropdownId);
+            if (window.applyFilters) window.applyFilters();
+        };
+
+        window.handleOptionSwitch = function(dropdownId) {
+            const container = document.getElementById(dropdownId);
+            const allCb = container.querySelector('input[value="All"]');
+            const otherCbs = container.querySelectorAll('input:not([value="All"]):checked');
+            if (otherCbs.length > 0) {
+                allCb.checked = false;
+            } else {
+                allCb.checked = true;
+            }
+            window.updateBtnTextGlobal(dropdownId);
+            if (window.applyFilters) window.applyFilters();
+        };
+        
+        window.updateBtnTextGlobal = function(dropdownId) {
+            const btnMap = {
+                'wl-dropdown': 'wl-btn-text',
+                'disease-dropdown': 'disease-btn-text',
+                'dose-dropdown': 'dose-btn-text',
+                'fx-dropdown': 'fx-btn-text',
+                'flag-dropdown': 'flag-btn-text'
+            };
+            const btnTextId = btnMap[dropdownId];
+            const container = document.getElementById(dropdownId);
+            if(!container) return;
+            const checked = Array.from(container.querySelectorAll('input:checked')).map(cb => cb.value);
+            const btn = document.getElementById(btnTextId);
+            
+            if (checked.includes('All') || checked.length === 0) {
+                btn.textContent = 'All';
+            } else if (checked.length === 1) {
+                const label = checked[0];
+                btn.textContent = label.length > 18 ? label.substring(0, 18) + '...' : label;
+            } else {
+                btn.textContent = `${checked.length} selected`;
+            }
+        };
+
+        window.switchTab = function(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+            
+            if (tab === 'gallery') {
+                document.getElementById('gallery').style.display = 'block';
+                document.getElementById('plots-container').style.display = 'none';
+                
+                // Show standard filters
+                const filterRow = document.querySelector('.filter-container').parentElement;
+                if(filterRow) filterRow.style.display = 'flex';
+                
+                if (window.chunkHeights) window.galleryRepaint();
+            } else {
+                document.getElementById('gallery').style.display = 'none';
+                document.getElementById('plots-container').style.display = 'block';
+                
+                // Hide gallery filters to keep it clean
+                const filterRow = document.querySelector('.filter-container').parentElement;
+                if(filterRow) filterRow.style.display = 'none';
+                
+                window.renderActivePlot();
+            }
+        };
+
+        window.escapeHtml = function(value) {
+            const text = value === null || value === undefined ? '' : String(value);
+            return text.replace(/[&<>"']/g, char => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[char]));
+        };
+
+        window.escapeAttr = window.escapeHtml;
+
+        window.extractYear = function(yearStr) {
+            if (!yearStr || yearStr === 'Unknown') return 'Unknown';
+            const matches = String(yearStr).match(/\d{4}/g);
+            return matches ? matches[matches.length - 1] : 'Unknown';
+        };
+
+        window.renderActivePlot = function() {
+            if (!window.allItemsCache || window.allItemsCache.length === 0) return;
+            
+            const plotType = document.getElementById('plot-type-selector').value;
+            const diseaseFilterContainer = document.getElementById('plot-disease-filter-container');
+            const diseaseSelector = document.getElementById('plot-disease-selector');
+            
+            // Build unique disease list for the filter if not already built
+            if (diseaseSelector.options.length === 0) {
+                const diseases = [...new Set(window.allItemsCache.map(i => i.disease_site))].filter(Boolean).sort();
+                let html = '<option value="All">All Disease Sites</option>';
+                diseases.forEach(d => {
+                    html += `<option value="${window.escapeAttr(d)}">${d === 'Unknown' ? 'Unknown Site' : window.escapeHtml(d)}</option>`;
+                });
+                diseaseSelector.innerHTML = html;
+            }
+            
+            let data = window.allItemsCache.map(item => ({
+                disease_site: item.disease_site || 'Unknown',
+                category: item.category || 'Unknown',
+                rx_fx: item.prescription_fx || 'Unknown',
+                year: window.extractYear(item.treatment_year)
+            }));
+            
+            const selectedDisease = diseaseSelector.value;
+            
+            // Shared config for transparent sleek look
+            const layoutBase = {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: { color: '#94a3b8', family: "'Inter', sans-serif" },
+                xaxis: { title: { text: 'Year', font: { color: '#f8fafc', size: 14 } }, gridcolor: 'rgba(255,255,255,0.05)', zerolinecolor: 'rgba(255,255,255,0.1)' },
+                yaxis: { title: { text: 'Count', font: { color: '#f8fafc', size: 14 } }, gridcolor: 'rgba(255,255,255,0.05)', zerolinecolor: 'rgba(255,255,255,0.1)' },
+                margin: { t: 50, r: 20, l: 60, b: 60 }
+            };
+
+            const config = { responsive: true, toImageButtonOptions: { format: 'svg', filename: 'rad_drop_export' } };
+            
+            if (plotType === 'line_time' || plotType === 'bar_time') {
+                diseaseFilterContainer.style.display = 'block';
+                
+                if (selectedDisease !== 'All') {
+                    data = data.filter(d => d.disease_site === selectedDisease);
+                }
+                
+                const grouped = {};
+                data.forEach(d => {
+                    if (!grouped[d.year]) grouped[d.year] = {};
+                    if (!grouped[d.year][d.rx_fx]) grouped[d.year][d.rx_fx] = 0;
+                    grouped[d.year][d.rx_fx]++;
+                });
+                
+                const years = Object.keys(grouped).filter(y => y !== 'Unknown').sort();
+                const allFx = [...new Set(data.map(d => d.rx_fx))].sort((a,b) => {
+                    if (a==="Unknown") return 1; if(b==="Unknown") return -1;
+                    return parseInt(a) - parseInt(b);
+                });
+                
+                const traces = allFx.map(fx => {
+                    return {
+                        x: years,
+                        y: years.map(y => grouped[y][fx] || 0),
+                        name: fx === 'Unknown' ? 'Unknown Fx' : `${fx} Fx`,
+                        type: plotType === 'line_time' ? 'scatter' : 'bar',
+                        mode: plotType === 'line_time' ? 'lines+markers' : undefined,
+                        line: plotType === 'line_time' ? { shape: 'spline', width: 3 } : undefined
+                    };
+                });
+                
+                Plotly.newPlot('main-plot', traces, {
+                    ...layoutBase,
+                    barmode: plotType === 'bar_time' ? 'stack' : 'group',
+                    title: { text: `Fractionation distribution over time ${selectedDisease !== 'All' ? '(' + selectedDisease + ')' : ''}`, font: { color: '#f8fafc', size: 18 } }
+                }, config);
+                
+            } else if (plotType === 'pie_disease' || plotType === 'pie_wl') {
+                diseaseFilterContainer.style.display = 'none';
+                
+                const siteCounts = {};
+                data.forEach(d => {
+                    const key = plotType === 'pie_disease' ? d.disease_site : d.category;
+                    siteCounts[key] = (siteCounts[key] || 0) + 1;
+                });
+                
+                const labels = Object.keys(siteCounts);
+                const values = Object.values(siteCounts);
+                
+                const trace = {
+                    labels: labels,
+                    values: values,
+                    type: 'pie',
+                    textinfo: 'label+value+percent',
+                    texttemplate: '%{label}<br>%{value}<br>%{percent:.1%}',
+                    hovertemplate: '%{label}<br>%{value}<br>%{percent:.1%}<extra></extra>',
+                    hole: 0.2,
+                    marker: { line: { color: '#1e293b', width: 2 } }
+                };
+                
+                const titleStr = plotType === 'pie_disease' ? 'Distribution of Disease Sites' : 'Distribution of W/L Sites';
+                
+                Plotly.newPlot('main-plot', [trace], {
+                    ...layoutBase,
+                    xaxis: { showgrid: false, zeroline: false, visible: false }, 
+                    yaxis: { showgrid: false, zeroline: false, visible: false },
+                    title: { text: titleStr + ' (Click legend to include/exclude)', font: { color: '#f8fafc', size: 18 } }
+                }, config);
+                
+            } else if (plotType === 'bar_disease_time') {
+                diseaseFilterContainer.style.display = 'none';
+                
+                const grouped = {};
+                data.forEach(d => {
+                    if (!grouped[d.year]) grouped[d.year] = {};
+                    if (!grouped[d.year][d.disease_site]) grouped[d.year][d.disease_site] = 0;
+                    grouped[d.year][d.disease_site]++;
+                });
+                
+                const years = Object.keys(grouped).filter(y => y !== 'Unknown').sort();
+                const allDiseases = [...new Set(data.map(d => d.disease_site))].sort();
+                
+                const traces = allDiseases.map(disease => {
+                    return {
+                        x: years,
+                        y: years.map(y => grouped[y][disease] || 0),
+                        name: disease === 'Unknown' ? 'Unknown Site' : disease,
+                        type: 'bar'
+                    };
+                });
+                
+                Plotly.newPlot('main-plot', traces, {
+                    ...layoutBase,
+                    barmode: 'stack',
+                    title: { text: 'Disease Sites per Year', font: { color: '#f8fafc', size: 18 } }
+                }, config);
+            }
+        };
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.custom-select-container')) {
+                document.querySelectorAll('.custom-select-list').forEach(list => list.classList.remove('show'));
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const gallery = document.getElementById('gallery');
+            const refreshBtn = document.getElementById('refresh-btn');
+            
+            // Fullscreen Overlay Elements
+            const fullscreenOverlay = document.getElementById('fullscreen-overlay');
+            const fullscreenImage = document.getElementById('fullscreen-image');
+            const closeOverlayBtn = document.getElementById('close-overlay');
+            const frameCounter = document.getElementById('frame-counter');
+            
+            let tempFrames = [];
+            let currentFrameIndex = 0;
+
+            window.CHUNK_SIZE = 120;
+            window.filteredItems = [];
+            window.allItemsCache = [];
+            window.chunkHeights = {};
+            window.chunkObserver = null;
+            
+            // Add CSS dynamically for chunk layout replacing root gallery grid
+            if (!document.getElementById('chunk-styles')) {
+                const style = document.createElement('style');
+                style.id = 'chunk-styles';
+                style.innerHTML = `
+                    .chunk-container {
+                        display: grid;
+                        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+                        gap: 1.5rem;
+                        margin-bottom: 1.5rem;
+                        width: 100%;
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+
+            function updateFrameCounter() {
+                if (tempFrames.length > 0) {
+                    frameCounter.textContent = `Frame ${currentFrameIndex + 1} of ${tempFrames.length}`;
+                } else {
+                    frameCounter.textContent = "Loading frames...";
+                }
+            }
+
+            window.applyFilters = function() {
+                const getSelected = (dropdownId) => {
+                    const container = document.getElementById(dropdownId);
+                    if (!container) return null;
+                    const checkboxes = Array.from(container.querySelectorAll('input[type="checkbox"]:checked'));
+                    const vals = checkboxes.map(cb => cb.value);
+                    return vals.length > 0 && !vals.includes('All') ? vals : null;
+                };
+
+                const wlSel = getSelected('wl-dropdown');
+                const diseaseSel = getSelected('disease-dropdown');
+                const doseSel = getSelected('dose-dropdown');
+                const fxSel = getSelected('fx-dropdown');
+                const flagSel = getSelected('flag-dropdown');
+                const searchVal = document.getElementById('search-input') ? document.getElementById('search-input').value.toLowerCase().trim() : '';
+                
+                window.filteredItems = window.allItemsCache.filter(item => {
+                    const matchWl = !wlSel || wlSel.includes(item.category);
+                    const matchDisease = !diseaseSel || diseaseSel.includes(item.disease_site);
+                    const matchDose = !doseSel || doseSel.includes(item.prescription_dose);
+                    const matchFx = !fxSel || fxSel.includes(item.prescription_fx);
+                    
+                    let matchFlag = true;
+                    if (flagSel) {
+                        const strFlag = item.is_flagged ? "Flagged" : "Unflagged";
+                        matchFlag = flagSel.includes(strFlag);
+                    }
+                    
+                    let matchSearch = true;
+                    if (searchVal) {
+                        matchSearch = (item.case_label && item.case_label.toLowerCase().includes(searchVal)) ||
+                                      (item.case_id && item.case_id.toLowerCase().includes(searchVal)) ||
+                                      (item.category && item.category.toLowerCase().includes(searchVal)) ||
+                                      (item.disease_site && item.disease_site.toLowerCase().includes(searchVal));
+                    }
+                    
+                    return matchWl && matchDisease && matchDose && matchFx && matchFlag && matchSearch;
+                });
+                
+                window.galleryRepaint();
+            };
+
+            window.renderChunk = function(chunkDiv, chunkIndex) {
+                const startIdx = chunkIndex * window.CHUNK_SIZE;
+                const endIdx = startIdx + window.CHUNK_SIZE;
+                const pageItems = window.filteredItems.slice(startIdx, endIdx);
+                
+                chunkDiv.style.minHeight = '0';
+                chunkDiv.style.height = 'auto';
+                
+                let html = '';
+                pageItems.forEach(item => {
+                    const caseId = window.escapeAttr(item.case_id || '');
+                    const caseLabel = window.escapeHtml(item.case_label || 'Case');
+                    const category = window.escapeHtml(item.category || 'Unknown');
+                    const diseaseSite = window.escapeHtml(item.disease_site || 'Unknown');
+                    const prescriptionDose = window.escapeHtml(item.prescription_dose || 'Unknown');
+                    const prescriptionFx = window.escapeHtml(item.prescription_fx || 'Unknown');
+                    const exactDose = window.escapeHtml(item.exact_dose || 'Unknown');
+                    const targetCount = window.escapeHtml(item.target_count || '0');
+                    const treatmentYear = window.escapeHtml(item.treatment_year || 'Unknown');
+                    const imageUrl = window.escapeAttr(item.url || '');
+                    const flagReason = window.escapeHtml(item.flag_reason || 'No reason specified');
+                    const flagReasonAttr = window.escapeAttr(item.flag_reason || '');
+                    html += `
+                        <div class="image-card" data-category="${window.escapeAttr(item.category || '')}" data-disease-site="${window.escapeAttr(item.disease_site || '')}" data-dose="${window.escapeAttr(item.prescription_dose || '')}" data-fx="${window.escapeAttr(item.prescription_fx || '')}">
+                            <div class="image-wrapper" style="cursor: pointer;" data-case-id="${caseId}" data-src="${imageUrl}">
+                                <button class="flag-btn ${item.is_flagged ? 'flagged' : ''}" data-case-id="${caseId}" data-reason="${flagReasonAttr}">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
+                                    ${item.is_flagged ? 'Flagged' : 'Flag'}
+                                </button>
+                                <img src="${imageUrl}" alt="DICOM Frame" loading="lazy">
+                            </div>
+                            <div class="metadata">
+                                <div class="metadata-item">
+                                    <span class="label">Case</span>
+                                    <span class="value">${caseLabel}</span>
+                                </div>
+                                <div class="metadata-item">
+                                    <span class="label">W/L Site</span>
+                                    <span class="value">${category}</span>
+                                </div>
+                                <div class="metadata-item">
+                                    <span class="label">Disease Site</span>
+                                    <span class="value">${diseaseSite}</span>
+                                </div>
+                                <div class="metadata-item">
+                                    <span class="label">Prescription</span>
+                                    <span class="value">${item.exact_dose !== "Unknown" ? exactDose : '?'} / ${item.prescription_fx !== "Unknown" ? prescriptionFx + ' Fx' : '?'}</span>
+                                </div>
+                                <div class="metadata-item">
+                                    <span class="label">Targets Used</span>
+                                    <span class="value">${(item.target_count === undefined || item.target_count === "Unknown") ? 'No Viable Targets' : targetCount}</span>
+                                </div>
+                                <div class="metadata-item">
+                                    <span class="label">Treatment Year</span>
+                                    <span class="value">${treatmentYear}</span>
+                                </div>
+                                ${item.is_flagged ? `
+                                <div class="metadata-item" style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 0.5rem; margin-top: 0.25rem;">
+                                    <span class="label">Flag Reason</span>
+                                    <span class="value" style="color: #ff3b30; font-weight: bold;">${flagReason}</span>
+                                </div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+                chunkDiv.innerHTML = html;
+            };
+
+            window.galleryRepaint = function() {
+                gallery.innerHTML = '';
+                gallery.style.display = 'block'; // chunks themselves provide the grid
+                
+                if (window.chunkObserver) window.chunkObserver.disconnect();
+                window.chunkHeights = {};
+                
+                if (window.filteredItems.length === 0) {
+                    gallery.innerHTML = '<div class="loading">No image frames matched the selected filters.</div>';
+                    const countEl = document.getElementById('image-count');
+                    if (countEl) countEl.textContent = `Total Images: 0`;
+                    return;
+                }
+                
+                const countEl = document.getElementById('image-count');
+                if (countEl) countEl.textContent = `Total Images: ${window.filteredItems.length}`;
+                
+                const totalChunks = Math.ceil(window.filteredItems.length / window.CHUNK_SIZE);
+                
+                window.chunkObserver = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        const chunkDiv = entry.target;
+                        const chunkIndex = parseInt(chunkDiv.dataset.index);
+                        
+                        if (entry.isIntersecting) {
+                            if (chunkDiv.innerHTML === '') {
+                                window.renderChunk(chunkDiv, chunkIndex);
+                            }
+                        } else {
+                            if (chunkDiv.innerHTML !== '') {
+                                window.chunkHeights[chunkIndex] = chunkDiv.getBoundingClientRect().height;
+                                chunkDiv.style.minHeight = window.chunkHeights[chunkIndex] + 'px';
+                                chunkDiv.innerHTML = ''; // memory purge
+                            }
+                        }
+                    });
+                }, { rootMargin: '2500px 0px' });
+                
+                for (let i = 0; i < totalChunks; i++) {
+                    const chunkDiv = document.createElement('div');
+                    chunkDiv.className = 'chunk-container';
+                    chunkDiv.dataset.index = i;
+                    chunkDiv.style.minHeight = '800px'; 
+                    window.chunkObserver.observe(chunkDiv);
+                    gallery.appendChild(chunkDiv);
+                }
+            };
+
+            // Overlay Event Listeners
+            gallery.addEventListener('click', (e) => {
+                const flagBtn = e.target.closest('.flag-btn');
+                if (flagBtn) {
+                    e.stopPropagation();
+                    const isFlagged = flagBtn.classList.contains('flagged');
+                    
+                    if (isFlagged) {
+                        const currentReason = flagBtn.dataset.reason || "Unknown";
+                        const confirmRemove = window.confirm(`This image was flagged because:\n"${currentReason}"\n\nDo you want to REMOVE this flag?`);
+                        if (confirmRemove) {
+                            flagBtn.innerHTML = "Removing...";
+                            fetch('/api/unflag', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ case_id: flagBtn.dataset.caseId })
+                            })
+                            .then(res => res.json())
+                            .then(res => {
+                                if(res.status === 'success') {
+                                    flagBtn.classList.remove('flagged');
+                                    flagBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg> Flag`;
+                                    flagBtn.dataset.reason = "";
+                                } else {
+                                    alert("Failed to unflag: " + res.message);
+                                    flagBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg> Flagged`;
+                                }
+                            })
+                            .catch(err => {
+                                console.error(err);
+                                flagBtn.innerHTML = "Error!";
+                            });
+                        }
+                    } else {
+                        const reason = window.prompt("Please provide a reason for flagging this image:");
+                        if (reason !== null && reason.trim() !== "") {
+                            flagBtn.innerHTML = "Saving...";
+                            fetch('/api/flag', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    case_id: flagBtn.dataset.caseId,
+                                    reason: reason
+                                })
+                            })
+                            .then(res => res.json())
+                            .then(res => {
+                                if(res.status === 'success') {
+                                    flagBtn.classList.add('flagged');
+                                    flagBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg> Flagged`;
+                                    flagBtn.dataset.reason = reason;
+                                } else {
+                                    flagBtn.innerHTML = "Error!";
+                                    alert("Failed to flag: " + res.message);
+                                }
+                            })
+                            .catch(err => {
+                                flagBtn.innerHTML = "Error!";
+                                console.error(err);
+                            });
+                        }
+                    }
+                    return;
+                }
+
+                const wrapper = e.target.closest('.image-wrapper');
+                if (!wrapper) return;
+                
+                const caseId = wrapper.dataset.caseId;
+                const clickedSrc = wrapper.dataset.src;
+                
+                fullscreenImage.src = clickedSrc;
+                fullscreenOverlay.classList.add('active');
+                tempFrames = [];
+                updateFrameCounter();
+                
+                fetch(`/api/images/${caseId}/temp_pngs`)
+                    .then(res => res.json())
+                    .then(frames => {
+                        tempFrames = frames;
+                        const foundIdx = tempFrames.indexOf(clickedSrc);
+                        
+                        // Default to the first frame if the exact isoSlice isn't explicitly found in temp_pngs
+                        currentFrameIndex = foundIdx !== -1 ? foundIdx : 0;
+                        if (foundIdx === -1 && tempFrames.length > 0) {
+                            fullscreenImage.src = tempFrames[0];
+                        }
+                        updateFrameCounter();
+                    })
+                    .catch(err => {
+                        console.error('Failed to fetch temp PNGs:', err);
+                        frameCounter.textContent = "Error loading frames.";
+                    });
+            });
+            
+            closeOverlayBtn.addEventListener('click', () => {
+                fullscreenOverlay.classList.remove('active');
+            });
+            
+            fullscreenOverlay.addEventListener('click', (e) => {
+                if (e.target === fullscreenOverlay) {
+                    fullscreenOverlay.classList.remove('active');
+                }
+            });
+            
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && fullscreenOverlay.classList.contains('active')) {
+                    fullscreenOverlay.classList.remove('active');
+                }
+            });
+            
+            fullscreenOverlay.addEventListener('wheel', (e) => {
+                if (tempFrames.length === 0) return;
+                
+                // Prevent browser page scrolling
+                e.preventDefault();
+                
+                if (e.deltaY > 0) {
+                    currentFrameIndex = Math.min(currentFrameIndex + 1, tempFrames.length - 1);
+                } else if (e.deltaY < 0) {
+                    currentFrameIndex = Math.max(currentFrameIndex - 1, 0);
+                }
+                
+                fullscreenImage.src = tempFrames[currentFrameIndex];
+                updateFrameCounter();
+            }, { passive: false });
+
+            function loadImages(forceScan = false) {
+                if (refreshBtn) refreshBtn.classList.add('spinning');
+                gallery.innerHTML = `
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        ${forceScan ? "Scanning directories for new images... Please wait..." : "Loading images from server..."}
+                    </div>
+                `;
+
+                const endpoint = forceScan ? '/api/scan' : '/api/images';
+                const options = forceScan ? { method: 'POST' } : { method: 'GET' };
+
+                fetch(endpoint, options)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.error === "scanning in progress") {
+                            gallery.innerHTML = '<div class="loading">Scan already in progress. Please wait a moment and try again.</div>';
+                            if (refreshBtn) refreshBtn.classList.remove('spinning');
+                            return;
+                        }
+                        gallery.innerHTML = '';
+                        if (refreshBtn) refreshBtn.classList.remove('spinning');
+                        
+                        const getSelectedList = (dropdownId) => {
+                            const container = document.getElementById(dropdownId);
+                            if (!container) return ['All'];
+                            const checkboxes = Array.from(container.querySelectorAll('input[type="checkbox"]:checked'));
+                            const vals = checkboxes.map(cb => cb.value);
+                            return vals.length > 0 ? vals : ['All'];
+                        };
+                        
+                        const currentWl = getSelectedList('wl-dropdown');
+                        const currentDisease = getSelectedList('disease-dropdown');
+                        const currentDose = getSelectedList('dose-dropdown');
+                        const currentFx = getSelectedList('fx-dropdown');
+                        const currentFlag = getSelectedList('flag-dropdown');
+                        
+                        const populateDropdown = (dropdownId, dataExtractFn, defaultLabel, currentSel, sortFn) => {
+                            const container = document.getElementById(dropdownId);
+                            if (!container) return;
+                            const uniqueVals = [...new Set(data.map(dataExtractFn))].filter(Boolean);
+                            if (sortFn) {
+                                uniqueVals.sort(sortFn);
+                            } else {
+                                uniqueVals.sort();
+                            }
+                            
+                            let html = `
+                                <label class="custom-option">
+                                    <input type="checkbox" value="All" ${currentSel.includes('All') ? 'checked' : ''} onchange="window.handleAllSwitch('${dropdownId}')">
+                                    <span style="font-style: italic;">All ${defaultLabel}</span>
+                                </label>
+                            `;
+                            
+                            uniqueVals.forEach(val => {
+                                const isChecked = currentSel.includes(val) ? 'checked' : '';
+                                const safeValue = window.escapeAttr(val);
+                                const safeLabel = val === 'Unknown' ? '<i>Unknown</i>' : window.escapeHtml(val);
+                                html += `
+                                    <label class="custom-option">
+                                        <input type="checkbox" value="${safeValue}" ${isChecked} onchange="window.handleOptionSwitch('${dropdownId}')">
+                                        <span>${safeLabel}</span>
+                                    </label>
+                                `;
+                            });
+                            container.innerHTML = html;
+                            window.updateBtnTextGlobal(dropdownId);
+                        };
+                        
+                        populateDropdown('wl-dropdown', item => item.category, "W/L Sites", currentWl);
+                        populateDropdown('disease-dropdown', item => item.disease_site, "Disease Sites", currentDisease);
+                        populateDropdown('flag-dropdown', item => item.is_flagged ? "Flagged" : "Unflagged", "Flags", currentFlag);
+                        populateDropdown('dose-dropdown', item => item.prescription_dose, "Doses", currentDose, (a, b) => {
+                            if (a === "Unknown") return 1;
+                            if (b === "Unknown") return -1;
+                            const parse = val => parseInt(val.split('-')[0]) || 0;
+                            return parse(a) - parse(b);
+                        });
+                        
+                        if (document.getElementById('fx-dropdown')) {
+                            const uniqueFx = [...new Set(data.map(item => item.prescription_fx))].sort((a,b) => {
+                                if(a==="Unknown") return 1;
+                                if(b==="Unknown") return -1;
+                                return parseInt(a) - parseInt(b);
+                            });
+                            const container = document.getElementById('fx-dropdown');
+                            let html = `
+                                <label class="custom-option">
+                                    <input type="checkbox" value="All" ${currentFx.includes('All') ? 'checked' : ''} onchange="window.handleAllSwitch('fx-dropdown')">
+                                    <span style="font-style: italic;">All Fx</span>
+                                </label>
+                            `;
+                            uniqueFx.forEach(val => {
+                                const isChecked = currentFx.includes(val) ? 'checked' : '';
+                                const safeValue = window.escapeAttr(val);
+                                const safeLabel = val === 'Unknown' ? '<i>Unknown</i>' : window.escapeHtml(val);
+                                html += `
+                                    <label class="custom-option">
+                                        <input type="checkbox" value="${safeValue}" ${isChecked} onchange="window.handleOptionSwitch('fx-dropdown')">
+                                        <span>${safeLabel}</span>
+                                    </label>
+                                `;
+                            });
+                            container.innerHTML = html;
+                            window.updateBtnTextGlobal('fx-dropdown');
+                        }
+                        
+                        if (data.length === 0) {
+                            gallery.innerHTML = '<div class="loading">No image frames found for the configured phase directory.</div>';
+                            return;
+                        }
+
+                        window.allItemsCache = data;
+                        if (window.applyFilters) window.applyFilters();
+                        if (window.renderActivePlot) window.renderActivePlot();
+                    })
+                    .catch(error => {    
+                        if (refreshBtn) refreshBtn.classList.remove('spinning');
+                        console.error('Error fetching images:', error);
+                        gallery.innerHTML = '<div class="loading">Error loading images. Please ensure the server is running correctly.</div>';
+                        const countEl = document.getElementById('image-count');
+                        if (countEl) countEl.textContent = `Total Images: 0`;
+                    })
+                    .catch(error => {
+                        if (refreshBtn) refreshBtn.classList.remove('spinning');
+                        console.error('Error fetching images:', error);
+                        gallery.innerHTML = '<div class="loading">Error loading images. Please ensure the server is running correctly.</div>';
+                    });
+            }
+
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', () => loadImages(true));
+            }
+
+            // Initial load
+            loadImages(false);
+        });
+    </script>
+</body>
+</html>
